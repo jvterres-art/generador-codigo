@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Generador de código personal</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; display: grid; place-items: center; padding: 20px; }
+    .app { width: 100%; max-width: 560px; background: var(--card); border: 1px solid #334155; border-radius: 16px; padding: 24px; }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    p.sub { margin: 0 0 18px; color: var(--muted); font-size: 0.92rem; }
+    .out { display: flex; gap: 8px; margin-bottom: 16px; }
+    input[type="text"] { flex: 1; background: #0f172a; color: var(--text); border: 1px solid #475569; border-radius: 10px; padding: 12px; font-size: 1rem; }
+    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 10px; padding: 12px 16px; font-weight: 700; cursor: pointer; }
+    button.sec { background: #334155; color: var(--text); }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; font-size: 0.92rem; }
+    label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .meta { color: var(--muted); font-size: 0.85rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Generador de código personal</h1>
+    <p class="sub">100% local con <code>crypto.getRandomValues()</code>. Sin red ni almacenamiento.</p>
+    <div class="out">
+      <input id="output" type="text" readonly aria-label="Contraseña generada">
+      <button id="copyBtn" class="sec" type="button">Copiar</button>
+      <button id="genBtn" type="button">Generar</button>
+    </div>
+    <div class="grid">
+      <label>Longitud: <input id="len" type="number" min="8" max="64" value="20" style="width:70px;margin-left:auto;padding:6px;border-radius:6px;border:1px solid #475569;background:#0f172a;color:#f8fafc;"></label>
+      <label><input id="passphrase" type="checkbox"> Modo frase (ES)</label>
+      <label><input id="symbols" type="checkbox" checked> Símbolos (!@#...)</label>
+      <label><input id="numbers" type="checkbox" checked> Números (0-9)</label>
+    </div>
+    <div class="meta" id="entropy">Entropía estimada: --</div>
+  </main>
+  <script>
+    const WORDS = ['sol','monte','brisa','ancla','farol','piedra','roble','marea','clave','nube','campo','rastro','puerta','vela','sombra','trigo'];
+    const LOWER = 'abcdefghijkmnopqrstuvwxyz';
+    const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const NUMS = '23456789';
+    const SYMS = '!@#$%&*+-=?';
+    const randInt = (max) => {
+      const arr = new Uint32Array(1);
+      crypto.getRandomValues(arr);
+      return arr[0] % max;
+    };
+    const generate = () => {
+      const isPhrase = document.getElementById('passphrase').checked;
+      const out = document.getElementById('output');
+      const ent = document.getElementById('entropy');
+      if (isPhrase) {
+        const parts = Array.from({ length: 5 }, () => WORDS[randInt(WORDS.length)]);
+        if (document.getElementById('numbers').checked) parts.push(String(10 + randInt(89)));
+        out.value = parts.join('-');
+        ent.textContent = 'Modo frase en español · Alta resistencia sin necesidad de memorizar símbolos.';
+        return;
+      }
+      const len = Math.max(8, Math.min(64, Number(document.getElementById('len').value) || 20));
+      let pool = LOWER + UPPER;
+      if (document.getElementById('numbers').checked) pool += NUMS;
+      if (document.getElementById('symbols').checked) pool += SYMS;
+      out.value = Array.from({ length: len }, () => pool[randInt(pool.length)]).join('');
+      const bits = (len * Math.log2(pool.length)).toFixed(1);
+      ent.textContent = `Entropía estimada: ~${bits} bits`;
+    };
+    document.getElementById('genBtn').addEventListener('click', generate);
+    document.getElementById('copyBtn').addEventListener('click', async () => {
+      const val = document.getElementById('output').value;
+      if (!val) return;
+      await navigator.clipboard.writeText(val);
+      const btn = document.getElementById('copyBtn');
+      btn.textContent = 'Copiado';
+      setTimeout(() => (btn.textContent = 'Copiar'), 1200);
+    });
+    generate();
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
